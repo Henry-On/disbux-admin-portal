@@ -1,25 +1,11 @@
 'use client'
 
 import Link from 'next/link'
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 import { AdminLayout, Notice } from '@/components/AdminLayout'
-import type { Submission } from '@/services/api'
 import { useAnnouncementCount, useKycSubmissions } from '@/services/queries'
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Could not load dashboard.'
-}
-
-function dateTime(value: string) {
-  return new Date(value).toLocaleString()
 }
 
 function DashboardContent() {
@@ -33,11 +19,7 @@ function DashboardContent() {
   const error = kycQuery.isError
     ? messageOf(kycQuery.error)
     : announcementsQuery.isError ? messageOf(announcementsQuery.error) : ''
-  const chartData = [
-    { status: 'Pending', count: pending.length },
-    { status: 'Approved', count: approved },
-    { status: 'Rejected', count: rejected },
-  ]
+
 
   async function refresh() {
     await Promise.all([kycQuery.refetch(), announcementsQuery.refetch()])
@@ -70,43 +52,7 @@ function DashboardContent() {
               sub={announcementsQuery.data === null ? 'history unavailable' : 'in carousel'}
             />
           </div>
-          <section className="panel dashboard-chart">
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">VERIFICATION</p>
-                <h2>KYC status overview</h2>
-              </div>
-            </div>
-            <div className="chart-frame">
-              <ResponsiveContainer width="100%" height="100%">
-                <BarChart data={chartData} accessibilityLayer>
-                  <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                  <XAxis dataKey="status" tickLine={false} axisLine={false} />
-                  <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-                  <Tooltip />
-                  <Bar dataKey="count" fill="#6a007f" radius={[6, 6, 0, 0]} />
-                </BarChart>
-              </ResponsiveContainer>
-            </div>
-          </section>
-          <section className="panel" style={{ marginTop: 18 }}>
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">WORKLOAD</p>
-                <h2>Oldest pending KYC</h2>
-              </div>
-              <Link className="button outline" href="/kyc">Review all</Link>
-            </div>
-            {pending.length ? (
-              <div className="recent-list">
-                {pending.slice(0, 5).map((item) => (
-                  <PendingRow item={item} key={item.id} />
-                ))}
-              </div>
-            ) : (
-              <div className="empty-state">No pending KYC submissions. Everything is reviewed.</div>
-            )}
-          </section>
+          
           <section className="panel" style={{ marginTop: 18 }}>
             <div className="section-heading">
               <div>
@@ -128,19 +74,6 @@ function DashboardContent() {
         </>
       )}
     </div>
-  )
-}
-
-function PendingRow({ item }: { item: Submission }) {
-  const user = item.user || {}
-  const name = [user.firstName, user.otherNames, user.lastName].filter(Boolean).join(' ')
-    || user.username || 'Unnamed user'
-
-  return (
-    <Link className="recent-row" href="/kyc">
-      <span className="recent-name">{name}</span>
-      <span className="recent-sub">{user.email || 'no email'} · submitted {dateTime(item.createdAt)}</span>
-    </Link>
   )
 }
 

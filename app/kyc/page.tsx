@@ -1,5 +1,6 @@
 'use client'
 
+import Link from 'next/link'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
@@ -9,6 +10,16 @@ import { AdminLayout, Modal, Notice } from '@/components/AdminLayout'
 import { useAdminStore } from '@/stores/adminStore'
 import { Kyc, type Submission } from '@/services/api'
 import { queryKeys, useKycSubmissions } from '@/services/queries'
+
+import {
+  Bar,
+  BarChart,
+  CartesianGrid,
+  ResponsiveContainer,
+  Tooltip,
+  XAxis,
+  YAxis,
+} from 'recharts'
 
 const rejectionSchema = z.object({
   reason: z.string().trim().min(5, 'Enter a rejection reason of at least 5 characters.').max(500),
@@ -43,12 +54,26 @@ function KycContent() {
   const [reviewTarget, setReviewTarget] = useState('')
   const queryClient = useQueryClient()
   const submissionsQuery = useKycSubmissions(filter)
+  const allSubmissionsQuery = useKycSubmissions('ALL')
   const submissions = submissionsQuery.data ?? []
-  const loading = submissionsQuery.isLoading
+  const allSubmissions = allSubmissionsQuery.data ?? []
+  const loading = submissionsQuery.isLoading || allSubmissionsQuery.isLoading
   const reasonForm = useForm<RejectionFields>({
     resolver: zodResolver(rejectionSchema),
     defaultValues: { reason: '' },
   })
+
+  const pending = allSubmissions.filter((item) => item.status === 'PENDING_REVIEW')
+  const approved = allSubmissions.filter((item) => item.status === 'APPROVED').length
+  const rejected = allSubmissions.filter((item) => item.status === 'REJECTED').length
+
+  const chartData = [
+    { status: 'Pending', count: pending.length },
+    { status: 'Approved', count: approved },
+    { status: 'Rejected', count: rejected },
+  ]
+
+
   const reviewMutation = useMutation({
     mutationFn: ({ id, decision, reason }: { id: string; decision: 'APPROVED' | 'REJECTED'; reason?: string }) =>
       Kyc.review(id, decision, reason),
@@ -130,6 +155,45 @@ function KycContent() {
         </div>
       </div>
 
+      <section className="panel dashboard-chart">
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">VERIFICATION</p>
+            <h2>KYC status overview</h2>
+          </div>
+        </div>
+        <div className="chart-frame">
+          <ResponsiveContainer width="100%" height="100%">
+            <BarChart data={chartData} accessibilityLayer>
+              <CartesianGrid strokeDasharray="3 3" vertical={false} />
+              <XAxis dataKey="status" tickLine={false} axisLine={false} />
+              <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
+              <Tooltip />
+              <Bar dataKey="count" fill="#6a007f" radius={[6, 6, 0, 0]} />
+            </BarChart>
+          </ResponsiveContainer>
+        </div>
+      </section>
+
+      <section className="panel" style={{ marginTop: 18 }}>
+        <div className="section-heading">
+          <div>
+            <p className="eyebrow">WORKLOAD</p>
+            <h2>Oldest pending KYC</h2>
+          </div>
+          <Link className="button outline" href="/kyc">Review all</Link>
+        </div>
+        {pending.length ? (
+          <div className="recent-list">
+            {pending.slice(0, 5).map((item) => (
+              <PendingRow item={item} key={item.id} />
+            ))}
+          </div>
+        ) : (
+          <div className="empty-state">No pending KYC submissions. Everything is reviewed.</div>
+        )}
+      </section>
+
       <section className="panel">
         <div className="section-heading">
           <div>
@@ -152,15 +216,25 @@ function KycContent() {
               <option value="ALL">All submissions</option>
             </select>
 
-            <button className="button outline" type="button" onClick={() => void submissionsQuery.refetch()} disabled={loading}>
+            <button
+              className="button outline"
+              type="button"
+              onClick={() => void Promise.all([submissionsQuery.refetch(), allSubmissionsQuery.refetch()])}
+              disabled={loading}
+            >
               Refresh
             </button>
           </div>
         </div>
 
         <Notice
-          message={notice.text || (submissionsQuery.isError ? messageOf(submissionsQuery.error) : '')}
-          kind={notice.kind || (submissionsQuery.isError ? 'error' : '')}
+          message={
+            notice.text ||
+            (submissionsQuery.isError
+              ? messageOf(submissionsQuery.error)
+              : allSubmissionsQuery.isError ? messageOf(allSubmissionsQuery.error) : '')
+          }
+          kind={notice.kind || (submissionsQuery.isError || allSubmissionsQuery.isError ? 'error' : '')}
         />
 
         <div className="submission-list" aria-live="polite">
@@ -314,6 +388,19 @@ function SubmissionCard({
         </div>
       )}
     </article>
+  )
+}
+
+function PendingRow({ item }: { item: Submission }) {
+  const user = item.user || {}
+  const name = [user.firstName, user.otherNames, user.lastName].filter(Boolean).join(' ')
+    || user.username || 'Unnamed user'
+
+  return (
+    <Link className="recent-row" href="/kyc">
+      <span className="recent-name">{name}</span>
+      <span className="recent-sub">{user.email || 'no email'} · submitted {dateTime(item.createdAt)}</span>
+    </Link>
   )
 }
 

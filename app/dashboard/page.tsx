@@ -1,96 +1,117 @@
 'use client'
 
 import Link from 'next/link'
+import { useState } from 'react'
 import { AdminLayout, Notice } from '@/components/AdminLayout'
-import { useAnnouncementCount, useKycSubmissions } from '@/services/queries'
+import {
+  useDashboardFinancialSummary,
+  useDashboardOverview,
+  useDashboardRecentActivities,
+  useDashboardTransactionBreakdown,
+  useDashboardTransactionsChart,
+  useDashboardUsersChart,
+} from './_lib/queries'
+import { DashboardCharts } from './_components/DashboardCharts'
+import { DashboardRecent } from './_components/DashboardRecent'
+import { DashboardStats } from './_components/DashboardStats'
 
 function messageOf(error: unknown) {
-  return error instanceof Error ? error.message : 'Could not load dashboard.'
-}
-
-function DashboardContent() {
-  const kycQuery = useKycSubmissions('ALL')
-  const announcementsQuery = useAnnouncementCount()
-  const submissions = kycQuery.data ?? []
-  const pending = submissions.filter((item) => item.status === 'PENDING_REVIEW')
-  const approved = submissions.filter((item) => item.status === 'APPROVED').length
-  const rejected = submissions.filter((item) => item.status === 'REJECTED').length
-  const loading = kycQuery.isLoading || announcementsQuery.isLoading
-  const error = kycQuery.isError
-    ? messageOf(kycQuery.error)
-    : announcementsQuery.isError ? messageOf(announcementsQuery.error) : ''
-
-
-  async function refresh() {
-    await Promise.all([kycQuery.refetch(), announcementsQuery.refetch()])
-  }
-
-  return (
-    <div className="portal-content">
-      <div className="welcome">
-        <div>
-          <p className="eyebrow">DISBUX OPERATIONS</p>
-          <h1>Dashboard</h1>
-          <p className="muted">Everything that needs your attention, at a glance.</p>
-        </div>
-        <button className="button outline" type="button" onClick={() => void refresh()} disabled={loading}>
-          Refresh
-        </button>
-      </div>
-      <Notice message={error} kind="error" />
-      {loading ? (
-        <div className="empty-state">Loading dashboard…</div>
-      ) : error ? null : (
-        <>
-          <div className="stat-grid" aria-live="polite">
-            <Stat label="Pending KYC reviews" value={pending.length} sub={pending.length ? 'needs your review' : 'all caught up'} />
-            <Stat label="KYC approved" value={approved} />
-            <Stat label="KYC rejected" value={rejected} />
-            <Stat
-              label="Announcements"
-              value={announcementsQuery.data ?? '—'}
-              sub={announcementsQuery.data === null ? 'history unavailable' : 'in carousel'}
-            />
-          </div>
-          
-          <section className="panel" style={{ marginTop: 18 }}>
-            <div className="section-heading">
-              <div>
-                <p className="eyebrow">SHORTCUTS</p>
-                <h2>Manage the app</h2>
-              </div>
-            </div>
-            <div className="action-grid">
-              <Link className="action-card" href="/kyc">
-                <h3>Review KYC</h3>
-                <p>Approve or reject identity submissions. Approvals verify the user and create their funding account.</p>
-              </Link>
-              <Link className="action-card" href="/announcements">
-                <h3>Post announcement</h3>
-                <p>Broadcast to every user: app carousel, notification feed, email and push. Edit or hide carousel slides any time.</p>
-              </Link>
-            </div>
-          </section>
-        </>
-      )}
-    </div>
-  )
-}
-
-function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
-  return (
-    <div className="stat-card">
-      <span className="stat-label">{label}</span>
-      <span className="stat-value">{value}</span>
-      {sub && <span className="stat-sub">{sub}</span>}
-    </div>
-  )
+  return error instanceof Error ? error.message : 'Could not load dashboard data.'
 }
 
 export default function DashboardPage() {
+  const [days, setDays] = useState(30)
+  const overviewQuery = useDashboardOverview()
+  const transactionsChartQuery = useDashboardTransactionsChart(days)
+  const usersChartQuery = useDashboardUsersChart(days)
+  const breakdownQuery = useDashboardTransactionBreakdown()
+  const financialQuery = useDashboardFinancialSummary()
+  const activitiesQuery = useDashboardRecentActivities()
+  const queries = [
+    overviewQuery,
+    transactionsChartQuery,
+    usersChartQuery,
+    breakdownQuery,
+    financialQuery,
+    activitiesQuery,
+  ]
+  const firstError = queries.find((query) => query.isError)
+  const isRefreshing = queries.some((query) => query.isFetching)
+
+  async function refresh() {
+    await Promise.all(queries.map((query) => query.refetch()))
+  }
+
   return (
     <AdminLayout requiredPermission="dashboard.view">
-      <DashboardContent />
+      <div className="portal-content dashboard-content">
+        <div className="welcome">
+          <div>
+            <p className="eyebrow">DISBUX OPERATIONS</p>
+            <h1>Dashboard</h1>
+            <p className="muted">A live overview of users, transactions and platform activity.</p>
+          </div>
+          <div className="dashboard-controls">
+            <label className="sr-only" htmlFor="dashboard-days">Chart date range</label>
+            <select
+              id="dashboard-days"
+              value={days}
+              onChange={(event) => setDays(Number(event.target.value))}
+            >
+              <option value={7}>Last 7 days</option>
+              <option value={30}>Last 30 days</option>
+              <option value={90}>Last 90 days</option>
+            </select>
+            <button className="button outline" type="button" onClick={() => void refresh()} disabled={isRefreshing}>
+              {isRefreshing ? 'Refreshing…' : 'Refresh'}
+            </button>
+          </div>
+        </div>
+
+        <Notice message={firstError ? messageOf(firstError.error) : ''} kind="error" />
+
+        <DashboardStats overview={overviewQuery.data} />
+
+        <DashboardCharts
+          days={days}
+          transactions={transactionsChartQuery.data ?? []}
+          transactionsState={transactionsChartQuery}
+          users={usersChartQuery.data ?? []}
+          usersState={usersChartQuery}
+          breakdown={breakdownQuery.data ?? []}
+          breakdownState={breakdownQuery}
+          financial={financialQuery.data}
+          financialState={financialQuery}
+        />
+
+        <DashboardRecent
+          overview={overviewQuery.data}
+          overviewLoading={overviewQuery.isLoading}
+          overviewError={overviewQuery.isError}
+          activities={activitiesQuery.data ?? []}
+          activitiesLoading={activitiesQuery.isLoading}
+          activitiesError={activitiesQuery.isError}
+        />
+
+        <section className="dashboard-section panel">
+          <div className="section-heading">
+            <div>
+              <p className="eyebrow">SHORTCUTS</p>
+              <h2>Manage the app</h2>
+            </div>
+          </div>
+          <div className="action-grid">
+            <Link className="action-card" href="/kyc">
+              <h3>Review KYC</h3>
+              <p>Approve or reject identity submissions. Approvals verify the user and create their funding account.</p>
+            </Link>
+            <Link className="action-card" href="/announcements">
+              <h3>Post announcement</h3>
+              <p>Broadcast to every user through the app and its notification channels.</p>
+            </Link>
+          </div>
+        </section>
+      </div>
     </AdminLayout>
   )
 }

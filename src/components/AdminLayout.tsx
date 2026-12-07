@@ -5,8 +5,8 @@ import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
 import { ClipboardCheck, LayoutDashboard, LogOut, Megaphone, Menu, X } from 'lucide-react'
-import { Auth, clearSession, hasRefreshToken, hasSession } from '../services/api'
-import { useAdminStore } from '../stores/adminStore'
+import { Auth, clearSession, hasRefreshToken, hasSession } from '@/services/api'
+import { useAdminStore } from '@/stores/adminStore'
 
 const links = [
   { to: '/dashboard', label: 'Dashboard', permission: 'dashboard.view', Icon: LayoutDashboard },

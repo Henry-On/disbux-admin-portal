@@ -34,35 +34,6 @@ export type AdminIdentity = {
   effectivePermissions?: string[]
 }
 
-type User = {
-  firstName?: string
-  otherNames?: string
-  lastName?: string
-  username?: string
-  email?: string
-  phoneNumber?: string
-  DOB?: string
-  accountType?: string
-  NIN?: string
-  BVN?: string
-}
-
-export type Submission = {
-  id: string
-  status: string
-  createdAt: string
-  rejectionReason?: string
-  user?: User
-}
-
-export type Announcement = {
-  id: string
-  title?: string
-  body?: string
-  active?: boolean
-  createdAt?: string
-}
-
 export class ApiError extends Error {
   constructor(message: string, public readonly status = 0) {
     super(message)
@@ -193,36 +164,3 @@ export const Auth = {
   },
 }
 
-export const Kyc = {
-  list: (status = 'PENDING_REVIEW') => apiRequest<Submission[]>(`/kyc?status=${encodeURIComponent(status)}`),
-  photo: (id: string, kind: 'selfie' | 'idPhoto') => apiRequest<{ url?: string }>(`/kyc/${encodeURIComponent(id)}/photos/${kind}`),
-  review: (id: string, decision: 'APPROVED' | 'REJECTED', reason = '') => apiRequest(
-    `/kyc/${encodeURIComponent(id)}/review`,
-    {
-      method: 'POST',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify({ decision, reason }),
-    },
-  ),
-}
-
-export const Announcements = {
-  publish: (data: { title: string; body: string }) => apiRequest<Record<string, number>>('/announcements', {
-    method: 'POST',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
-    body: JSON.stringify(data),
-  }),
-  list: () => apiRequest<Announcement[]>('/announcements'),
-  update: (id: string, patch: Partial<Pick<Announcement, 'title' | 'body' | 'active'>>) => apiRequest(
-    `/announcements/${encodeURIComponent(id)}`,
-    {
-      method: 'PATCH',
-      headers: { 'Idempotency-Key': crypto.randomUUID() },
-      body: JSON.stringify(patch),
-    },
-  ),
-  remove: (id: string) => apiRequest(`/announcements/${encodeURIComponent(id)}`, {
-    method: 'DELETE',
-    headers: { 'Idempotency-Key': crypto.randomUUID() },
-  }),
-}

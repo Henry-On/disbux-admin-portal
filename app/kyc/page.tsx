@@ -5,11 +5,13 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { AdminLayout, Modal, Notice } from '@/components/AdminLayout'
 import { useAdminStore } from '@/stores/adminStore'
-import { Kyc, type Submission } from '@/services/api'
-import { queryKeys, useKycSubmissions } from '@/services/queries'
+import { PendingRow, SubmissionCard } from './_components/SubmissionCard'
+import { Kyc } from './_lib/api'
+import { dateTime } from './_lib/format'
+import { kycQueryKeys, useKycSubmissions } from './_lib/queries'
+import { rejectionSchema, type RejectionFields } from './_lib/validation'
 
 import {
   Bar,
@@ -21,29 +23,11 @@ import {
   YAxis,
 } from 'recharts'
 
-const rejectionSchema = z.object({
-  reason: z.string().trim().min(5, 'Enter a rejection reason of at least 5 characters.').max(500),
-})
-
-type RejectionFields = z.infer<typeof rejectionSchema>
-
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
-function dateTime(value: string) {
-  return new Date(value).toLocaleString()
-}
-
-function fullName(user: NonNullable<Submission['user']>) {
-  return (
-    [user.firstName, user.otherNames, user.lastName].filter(Boolean).join(' ') ||
-    user.username ||
-    'Unnamed user'
-  )
-}
-
-function KycContent() {
+export default function KycPage() {
   const permissions = useAdminStore((state) => state.permissions)
   const [filter, setFilter] = useState('PENDING_REVIEW')
   const [notice, setNotice] = useState({
@@ -79,7 +63,7 @@ function KycContent() {
       Kyc.review(id, decision, reason),
   })
   const photoQuery = useQuery({
-    queryKey: queryKeys.kycPhotos(photoId),
+    queryKey: kycQueryKeys.photos(photoId),
     enabled: Boolean(photoId),
     gcTime: 0,
     queryFn: async () => {
@@ -124,7 +108,7 @@ function KycContent() {
         text: result.message || `KYC ${decision.toLowerCase()} successfully.`,
         kind: 'success',
       })
-      await queryClient.invalidateQueries({ queryKey: ['kyc'] })
+      await queryClient.invalidateQueries({ queryKey: kycQueryKeys.all })
     } catch (error) {
       if (decision === 'REJECTED') {
         setNotice({ text: messageOf(error), kind: 'error' })
@@ -143,7 +127,8 @@ function KycContent() {
   }
 
   return (
-    <div className="portal-content">
+    <AdminLayout requiredPermission="kyc.view">
+      <div className="portal-content">
       <div className="welcome">
         <div>
           <p className="eyebrow">IDENTITY VERIFICATION</p>
@@ -314,101 +299,8 @@ function KycContent() {
           </form>
         </Modal>
       )}
-    </div>
-  )
-}
-
-export default function KycPage() {
-  return (
-    <AdminLayout requiredPermission="kyc.view">
-      <KycContent />
+      </div>
     </AdminLayout>
   )
 }
 
-function SubmissionCard({
-  submission,
-  canReview,
-  onPhotos,
-  onApprove,
-  onReject,
-}: {
-  submission: Submission
-  canReview: boolean
-  onPhotos: () => void
-  onApprove: () => void
-  onReject: () => void
-}) {
-  const user = submission.user || {}
-  const statusClass =
-    submission.status === 'APPROVED'
-      ? 'approved'
-      : submission.status === 'REJECTED'
-        ? 'rejected'
-        : ''
-
-  return (
-    <article className="submission">
-      <div className="submission-head">
-        <div>
-          <h3 className="submission-name">{fullName(user)}</h3>
-          <p className="submission-sub">
-            {user.email || 'no email'} · {user.phoneNumber || 'No phone number'} ·
-            Submitted {dateTime(submission.createdAt)}
-          </p>
-        </div>
-
-        <span className={`badge ${statusClass}`}>
-          {submission.status.replaceAll('_', ' ')}
-        </span>
-      </div>
-
-      <div className="submission-details">
-        <Detail label="Username" value={user.username} />
-        <Detail label="Date of birth" value={user.DOB} />
-        <Detail label="Account type" value={user.accountType} />
-        <Detail label="NIN" value={user.NIN} />
-        <Detail label="BVN" value={user.BVN} />
-        {submission.rejectionReason && (
-          <Detail label="Rejection reason" value={submission.rejectionReason} />
-        )}
-      </div>
-
-      {canReview && submission.status === 'PENDING_REVIEW' && (
-        <div className="submission-actions">
-          <button className="button outline" type="button" onClick={onPhotos}>
-            View private photos
-          </button>
-          <button className="button success" type="button" onClick={onApprove}>
-            Approve
-          </button>
-          <button className="button danger" type="button" onClick={onReject}>
-            Reject
-          </button>
-        </div>
-      )}
-    </article>
-  )
-}
-
-function PendingRow({ item }: { item: Submission }) {
-  const user = item.user || {}
-  const name = [user.firstName, user.otherNames, user.lastName].filter(Boolean).join(' ')
-    || user.username || 'Unnamed user'
-
-  return (
-    <Link className="recent-row" href="/kyc">
-      <span className="recent-name">{name}</span>
-      <span className="recent-sub">{user.email || 'no email'} · submitted {dateTime(item.createdAt)}</span>
-    </Link>
-  )
-}
-
-function Detail({ label, value }: { label: string; value?: string }) {
-  return (
-    <div>
-      <span className="detail-label">{label}</span>
-      <span className="detail-value">{value || '—'}</span>
-    </div>
-  )
-}

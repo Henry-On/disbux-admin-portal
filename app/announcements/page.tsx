@@ -4,36 +4,29 @@ import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm, useWatch } from 'react-hook-form'
-import { Edit3, Eye, EyeOff, RefreshCw, Trash2 } from 'lucide-react'
-import { z } from 'zod'
+import { RefreshCw } from 'lucide-react'
 import { AdminLayout, Modal, Notice } from '@/components/AdminLayout'
 import { useAdminStore } from '@/stores/adminStore'
-import { Announcements, ApiError, type Announcement } from '@/services/api'
-import { queryKeys, useAnnouncementHistory } from '@/services/queries'
+import { ApiError } from '@/services/api'
+import { HistoryCard } from './_components/HistoryCard'
+import { Announcements } from './_lib/api'
+import { dateTime } from './_lib/format'
+import { announcementQueryKeys, useAnnouncementHistory } from './_lib/queries'
+import type { Announcement } from './_lib/types'
+import { announcementSchema, MAX_BODY, type AnnouncementFields } from './_lib/validation'
 
-const MAX_BODY = 2000
 const NOT_AVAILABLE =
   'That action isn’t available on the server yet. Ask the backend team to implement the announcement management endpoints in ADMIN_API_CONTRACT.md.'
-const announcementSchema = z.object({
-  title: z.string().trim().min(3, 'Enter a title of at least 3 characters.').max(100),
-  body: z.string().trim().min(3, 'Enter a message of at least 3 characters.').max(MAX_BODY),
-})
-
-type AnnouncementFields = z.infer<typeof announcementSchema>
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.'
-}
-
-function dateTime(value?: string) {
-  return value ? new Date(value).toLocaleString() : '—'
 }
 
 function missingEndpoint(error: unknown) {
   return error instanceof ApiError && [404, 405].includes(error.status)
 }
 
-function AnnouncementsContent() {
+export default function AnnouncementsPage() {
   const permissions = useAdminStore((state) => state.permissions)
   const [notice, setNotice] = useState({
     text: '',
@@ -86,7 +79,7 @@ function AnnouncementsContent() {
       })
 
       publishForm.reset({ title: '', body: '' })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.announcementList })
+      await queryClient.invalidateQueries({ queryKey: announcementQueryKeys.list })
     } catch (error) {
       setNotice({ text: messageOf(error), kind: 'error' })
     }
@@ -108,7 +101,7 @@ function AnnouncementsContent() {
       })
 
       setEditing(null)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.announcementList })
+      await queryClient.invalidateQueries({ queryKey: announcementQueryKeys.list })
     } catch (error) {
       setEditError(missingEndpoint(error) ? NOT_AVAILABLE : messageOf(error))
     }
@@ -117,7 +110,7 @@ function AnnouncementsContent() {
   async function toggle(item: Announcement) {
     try {
       await updateMutation.mutateAsync({ id: item.id, patch: { active: item.active === false } })
-      await queryClient.invalidateQueries({ queryKey: queryKeys.announcementList })
+      await queryClient.invalidateQueries({ queryKey: announcementQueryKeys.list })
     } catch (error) {
       window.alert(missingEndpoint(error) ? NOT_AVAILABLE : messageOf(error))
     }
@@ -141,7 +134,8 @@ function AnnouncementsContent() {
   }
 
   return (
-    <div className="portal-content">
+    <AdminLayout requiredPermission="announcements.view">
+      <div className="portal-content">
       <div className="welcome">
         <div>
           <p className="eyebrow">CAROUSEL &amp; BROADCASTS</p>
@@ -289,62 +283,9 @@ function AnnouncementsContent() {
           </p>
         </Modal>
       )}
-    </div>
-  )
-}
-
-export default function AnnouncementsPage() {
-  return (
-    <AdminLayout requiredPermission="announcements.view">
-      <AnnouncementsContent />
+      </div>
     </AdminLayout>
   )
 }
 
-function HistoryCard({
-  item,
-  busy,
-  onEdit,
-  onToggle,
-  onDelete,
-  canUpdate,
-  canDelete,
-}: {
-  item: Announcement
-  busy: boolean
-  onEdit: () => void
-  onToggle: () => void
-  onDelete: () => void
-  canUpdate: boolean
-  canDelete: boolean
-}) {
-  const active = item.active !== false
-
-  return (
-    <article className={`history-row${active ? '' : ' inactive'}`}>
-      <div>
-        <h3 className="history-title">{item.title || '(untitled)'}</h3>
-        <p className="history-body">{item.body || ''}</p>
-        <p className="history-meta">
-          {active ? 'Visible in carousel' : 'Hidden from carousel'} · {dateTime(item.createdAt)}
-        </p>
-
-        <div className="submission-actions">
-          {canUpdate && <button className="button outline" type="button" onClick={onEdit} disabled={busy}>
-            <Edit3 size={15} aria-hidden="true" />
-            Edit
-          </button>}
-          {canUpdate && <button className="button outline" type="button" onClick={onToggle} disabled={busy}>
-            {active ? <EyeOff size={15} aria-hidden="true" /> : <Eye size={15} aria-hidden="true" />}
-            {active ? 'Hide' : 'Show'}
-          </button>}
-          {canDelete && <button className="button danger" type="button" onClick={onDelete} disabled={busy}>
-            <Trash2 size={15} aria-hidden="true" />
-            Delete
-          </button>}
-        </div>
-      </div>
-    </article>
-  )
-}
 

@@ -3,22 +3,10 @@
 import { useEffect, useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useForm } from 'react-hook-form'
-import { z } from 'zod'
 import { useRouter } from 'next/navigation'
 import { Notice } from '@/components/AdminLayout'
 import { ApiError, Auth, hasRefreshToken, hasSession } from '@/services/api'
-
-const loginSchema = z.object({
-  email: z.string().trim().email('Enter a valid email address.'),
-  password: z.string().min(1, 'Enter your password.'),
-})
-
-const verificationSchema = z.object({
-  code: z.string().regex(/^[0-9]{6}$/, 'Enter the six-digit verification code.'),
-})
-
-type LoginFields = z.infer<typeof loginSchema>
-type VerificationFields = z.infer<typeof verificationSchema>
+import { loginSchema, verificationSchema, type LoginFields, type VerificationFields } from './_lib/validation'
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong. Please try again.'

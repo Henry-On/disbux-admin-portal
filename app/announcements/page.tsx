@@ -10,7 +10,6 @@ import { useAdminStore } from '@/stores/adminStore'
 import { ApiError } from '@/services/api'
 import { HistoryCard } from './_components/HistoryCard'
 import { Announcements } from './_lib/api'
-import { dateTime } from './_lib/format'
 import { announcementQueryKeys, useAnnouncementHistory } from './_lib/queries'
 import type { Announcement } from './_lib/types'
 import { announcementSchema, MAX_BODY, type AnnouncementFields } from './_lib/validation'
@@ -127,7 +126,7 @@ export default function AnnouncementsPage() {
 
     try {
       await removeMutation.mutateAsync(item.id)
-      await queryClient.invalidateQueries({ queryKey: queryKeys.announcementList })
+      await queryClient.invalidateQueries({ queryKey: announcementQueryKeys.list })
     } catch (error) {
       window.alert(missingEndpoint(error) ? NOT_AVAILABLE : messageOf(error))
     }

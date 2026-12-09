@@ -9,7 +9,6 @@ import { AdminLayout, Modal, Notice } from '@/components/AdminLayout'
 import { useAdminStore } from '@/stores/adminStore'
 import { PendingRow, SubmissionCard } from './_components/SubmissionCard'
 import { Kyc } from './_lib/api'
-import { dateTime } from './_lib/format'
 import { kycQueryKeys, useKycSubmissions } from './_lib/queries'
 import { rejectionSchema, type RejectionFields } from './_lib/validation'
 

@@ -4,14 +4,21 @@ import { useEffect, useState, type ReactNode } from 'react'
 import Link from 'next/link'
 import { usePathname, useRouter } from 'next/navigation'
 import { useQueryClient } from '@tanstack/react-query'
-import { ClipboardCheck, LayoutDashboard, LogOut, Megaphone, Menu, X } from 'lucide-react'
+import { ChevronDown, ClipboardCheck, LayoutDashboard, LogOut, Megaphone, Menu, Shield, UserRound, X } from 'lucide-react'
 import { Auth, clearSession, hasRefreshToken, hasSession } from '@/services/api'
 import { useAdminStore } from '@/stores/adminStore'
 
 const links = [
   { to: '/dashboard', label: 'Dashboard', permission: 'dashboard.view', Icon: LayoutDashboard },
+  { to: '/users', label: 'Regular users', permission: 'users.view', Icon: UserRound },
   { to: '/kyc', label: 'KYC reviews', permission: 'kyc.view', Icon: ClipboardCheck },
   { to: '/announcements', label: 'Announcements', permission: 'announcements.view', Icon: Megaphone },
+]
+
+const adminLinks = [
+  { to: '/admins', label: 'Admins', permission: 'admins.view' },
+  { to: '/roles', label: 'Roles', permission: 'roles.view' },
+  { to: '/permissions', label: 'Permissions', permission: 'roles.view' },
 ]
 
 export function AdminLayout({ children, requiredPermission }: { children: ReactNode; requiredPermission: string }) {
@@ -24,6 +31,7 @@ export function AdminLayout({ children, requiredPermission }: { children: ReactN
   const queryClient = useQueryClient()
   const [ready, setReady] = useState(false)
   const pathname = usePathname()
+  const [adminMenuOpen, setAdminMenuOpen] = useState(pathname.startsWith('/admins') || pathname === '/roles' || pathname === '/permissions')
   const router = useRouter()
 
   useEffect(() => {
@@ -72,8 +80,32 @@ export function AdminLayout({ children, requiredPermission }: { children: ReactN
     </header>
     <aside className={`sidebar${menuOpen ? ' open' : ''}`} id="portal-nav" aria-label="Admin navigation">
       <Link className="brand" href="/dashboard"><img src="/images/logo.png" alt="Disbux" /><span>Admin Portal</span></Link>
-      <span className="nav-label">Manage</span>
-      {links.filter((link) => permissionSet.has(link.permission)).map(({ to, label, Icon }) => (
+      <span className="nav-label">Overview</span>
+      {links.filter((link) => link.to === '/dashboard' && permissionSet.has(link.permission)).map(({ to, label, Icon }) => (
+        <Link key={to} className="nav-link" href={to} aria-current={pathname === to ? 'page' : undefined}>
+          <Icon size={17} aria-hidden="true" />
+          <span>{label}</span>
+        </Link>
+      ))}
+      <span className="nav-label">Users</span>
+      {links.filter((link) => link.to === '/users' && permissionSet.has(link.permission)).map(({ to, label, Icon }) => (
+        <Link key={to} className="nav-link" href={to} aria-current={pathname === to ? 'page' : undefined}>
+          <Icon size={17} aria-hidden="true" />
+          <span>{label}</span>
+        </Link>
+      ))}
+      {adminLinks.some((link) => permissionSet.has(link.permission)) && <>
+        <button className={`nav-link nav-disclosure${pathname === '/admins' || pathname === '/roles' || pathname === '/permissions' ? ' active' : ''}`} type="button" aria-expanded={adminMenuOpen} onClick={() => setAdminMenuOpen((open) => !open)}>
+          <Shield size={17} aria-hidden="true" />
+          <span>Manage admins</span>
+          <ChevronDown className={adminMenuOpen ? 'nav-chevron open' : 'nav-chevron'} size={15} aria-hidden="true" />
+        </button>
+        {adminMenuOpen && <div className="nav-submenu">{adminLinks.filter((link) => permissionSet.has(link.permission)).map(({ to, label }) => (
+          <Link key={to} className="nav-link nav-sublink" href={to} aria-current={pathname === to ? 'page' : undefined}>{label}</Link>
+        ))}</div>}
+      </>}
+      <span className="nav-label">Operations</span>
+      {links.filter((link) => !['/dashboard', '/users'].includes(link.to) && permissionSet.has(link.permission)).map(({ to, label, Icon }) => (
         <Link key={to} className="nav-link" href={to} aria-current={pathname === to ? 'page' : undefined}>
           <Icon size={17} aria-hidden="true" />
           <span>{label}</span>

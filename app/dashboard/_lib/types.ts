@@ -15,6 +15,7 @@ export type DashboardOverview = {
   disbursements: { total: number }
   contests: { active: number; fullyClaimed: number }
   claims: { pending: number }
+  kyc: { pending: number; approved: number; rejected: number; total: number }
   recentTransactions: {
     id: string
     transactionReference: string

@@ -17,6 +17,12 @@ export function formatShortMoney(value: number) {
   return `₦${compactMoneyFormatter.format(value)}`
 }
 
+const countFormatter = new Intl.NumberFormat('en-NG')
+
+export function formatCount(value: number) {
+  return countFormatter.format(value)
+}
+
 export function formatDate(value: string) {
   return new Date(value).toLocaleDateString(undefined, { month: 'short', day: 'numeric' })
 }

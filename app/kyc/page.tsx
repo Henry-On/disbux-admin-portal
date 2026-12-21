@@ -1,26 +1,15 @@
 'use client'
 
-import Link from 'next/link'
 import { useState } from 'react'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { AdminLayout, Modal, Notice } from '@/components/AdminLayout'
 import { useAdminStore } from '@/stores/adminStore'
-import { PendingRow, SubmissionCard } from './_components/SubmissionCard'
+import { SubmissionCard } from './_components/SubmissionCard'
 import { Kyc } from './_lib/api'
 import { kycQueryKeys, useKycSubmissions } from './_lib/queries'
 import { rejectionSchema, type RejectionFields } from './_lib/validation'
-
-import {
-  Bar,
-  BarChart,
-  CartesianGrid,
-  ResponsiveContainer,
-  Tooltip,
-  XAxis,
-  YAxis,
-} from 'recharts'
 
 function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.'
@@ -29,6 +18,7 @@ function messageOf(error: unknown) {
 export default function KycPage() {
   const permissions = useAdminStore((state) => state.permissions)
   const [filter, setFilter] = useState('PENDING_REVIEW')
+  const [search, setSearch] = useState('')
   const [notice, setNotice] = useState({
     text: '',
     kind: '' as '' | 'error' | 'success',
@@ -50,10 +40,23 @@ export default function KycPage() {
   const approved = allSubmissions.filter((item) => item.status === 'APPROVED').length
   const rejected = allSubmissions.filter((item) => item.status === 'REJECTED').length
 
-  const chartData = [
-    { status: 'Pending', count: pending.length },
-    { status: 'Approved', count: approved },
-    { status: 'Rejected', count: rejected },
+  const term = search.trim().toLowerCase()
+  const visibleSubmissions = term
+    ? submissions.filter((item) => {
+        const user = item.user || {}
+        return [user.firstName, user.lastName, user.otherNames, user.username, user.email, user.NIN, user.BVN]
+          .filter(Boolean)
+          .join(' ')
+          .toLowerCase()
+          .includes(term)
+      })
+    : submissions
+
+  const filterOptions = [
+    { value: 'PENDING_REVIEW', label: 'Pending', count: pending.length },
+    { value: 'APPROVED', label: 'Approved', count: approved },
+    { value: 'REJECTED', label: 'Rejected', count: rejected },
+    { value: 'ALL', label: 'All', count: allSubmissions.length },
   ]
 
 
@@ -139,44 +142,20 @@ export default function KycPage() {
         </div>
       </div>
 
-      <section className="panel dashboard-chart">
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">VERIFICATION</p>
-            <h2>KYC status overview</h2>
-          </div>
-        </div>
-        <div className="chart-frame">
-          <ResponsiveContainer width="100%" height="100%">
-            <BarChart data={chartData} accessibilityLayer>
-              <CartesianGrid strokeDasharray="3 3" vertical={false} />
-              <XAxis dataKey="status" tickLine={false} axisLine={false} />
-              <YAxis allowDecimals={false} tickLine={false} axisLine={false} />
-              <Tooltip />
-              <Bar dataKey="count" fill="#6a007f" radius={[6, 6, 0, 0]} />
-            </BarChart>
-          </ResponsiveContainer>
-        </div>
-      </section>
-
-      <section className="panel" style={{ marginTop: 18 }}>
-        <div className="section-heading">
-          <div>
-            <p className="eyebrow">WORKLOAD</p>
-            <h2>Oldest pending KYC</h2>
-          </div>
-          <Link className="button outline" href="/kyc">Review all</Link>
-        </div>
-        {pending.length ? (
-          <div className="recent-list">
-            {pending.slice(0, 5).map((item) => (
-              <PendingRow item={item} key={item.id} />
-            ))}
-          </div>
-        ) : (
-          <div className="empty-state">No pending KYC submissions. Everything is reviewed.</div>
-        )}
-      </section>
+      <div className="filter-chips" role="tablist" aria-label="Filter submissions by status">
+        {filterOptions.map((option) => (
+          <button
+            key={option.value}
+            type="button"
+            role="tab"
+            aria-selected={filter === option.value}
+            className={`filter-chip${filter === option.value ? ' active' : ''}`}
+            onClick={() => setFilter(option.value)}
+          >
+            {option.label} <span className="filter-chip-count">{option.count}</span>
+          </button>
+        ))}
+      </div>
 
       <section className="panel">
         <div className="section-heading">
@@ -186,19 +165,17 @@ export default function KycPage() {
           </div>
 
           <div className="toolbar">
-            <label className="sr-only" htmlFor="kyc-filter">
-              Submission status
+            <label className="sr-only" htmlFor="kyc-search">
+              Search by name, email, username, NIN or BVN
             </label>
-            <select
-              id="kyc-filter"
-              value={filter}
-              onChange={(event) => setFilter(event.target.value)}
-            >
-              <option value="PENDING_REVIEW">Pending review</option>
-              <option value="APPROVED">Approved</option>
-              <option value="REJECTED">Rejected</option>
-              <option value="ALL">All submissions</option>
-            </select>
+            <input
+              id="kyc-search"
+              className="search-input"
+              type="search"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              placeholder="Search name, email, NIN or BVN"
+            />
 
             <button
               className="button outline"
@@ -224,10 +201,10 @@ export default function KycPage() {
         <div className="submission-list" aria-live="polite">
           {loading ? (
             <div className="empty-state">Loading KYC submissions…</div>
-          ) : submissions.length === 0 ? (
-            <div className="empty-state">No submissions found for this status.</div>
+          ) : visibleSubmissions.length === 0 ? (
+            <div className="empty-state">{term ? `No submissions match “${search.trim()}”.` : 'No submissions found for this status.'}</div>
           ) : (
-            submissions.map((submission) => (
+            visibleSubmissions.map((submission) => (
               <SubmissionCard
                 key={submission.id}
                 submission={submission}

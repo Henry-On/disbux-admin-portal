@@ -39,6 +39,10 @@ export function SubmissionCard({
         </span>
       </div>
 
+      {submission.checks?.summary === 'ATTENTION' && (
+        <p className="check-alert">Auto checks need a close look before you decide: face, ID text, or duplicate flags did not pass cleanly.</p>
+      )}
+
       <div className="submission-details">
         <Detail label="Username" value={user.username} />
         <Detail label="Date of birth" value={user.DOB} />
@@ -47,6 +51,29 @@ export function SubmissionCard({
         <Detail label="BVN" value={user.BVN} />
         {submission.rejectionReason && (
           <Detail label="Rejection reason" value={submission.rejectionReason} />
+        )}
+        {submission.checks && (
+          <>
+            <Detail label="Auto checks" value={formatStatus(submission.checks.summary)} />
+            <Detail
+              label="Face match"
+              value={
+                submission.checks.faceMatch
+                  ? `${formatStatus(submission.checks.faceMatch.status)}${submission.checks.faceMatch.score != null ? ` (${submission.checks.faceMatch.score})` : ''}`
+                  : undefined
+              }
+            />
+            <Detail label="ID text" value={formatStatus(submission.checks.idText?.status)} />
+            <Detail
+              label="Duplicates"
+              value={
+                submission.checks.duplicates
+                  ? `${formatStatus(submission.checks.duplicates.status)} (ID ${submission.checks.duplicates.identityCount || 0}, photo ${submission.checks.duplicates.photoCount || 0})`
+                  : undefined
+              }
+            />
+            <Detail label="Registry" value={formatStatus(submission.checks.registry?.status)} />
+          </>
         )}
       </div>
 
@@ -78,6 +105,10 @@ export function PendingRow({ item }: { item: Submission }) {
       <span className="recent-sub">{user.email || 'no email'} · submitted {dateTime(item.createdAt)}</span>
     </Link>
   )
+}
+
+function formatStatus(value?: string) {
+  return value ? value.replaceAll('_', ' ') : undefined
 }
 
 function Detail({ label, value }: { label: string; value?: string }) {

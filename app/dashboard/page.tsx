@@ -72,6 +72,18 @@ export default function DashboardPage() {
 
         <DashboardStats overview={overviewQuery.data} />
 
+        {overviewQuery.data && (overviewQuery.data.kyc.pending > 0 || overviewQuery.data.claims.pending > 0) ? (
+          <section className="attention-strip" aria-label="Needs attention">
+            <strong>Needs your attention:</strong>
+            {overviewQuery.data.kyc.pending > 0 ? (
+              <Link href="/kyc">{overviewQuery.data.kyc.pending} KYC submission{overviewQuery.data.kyc.pending === 1 ? '' : 's'} waiting</Link>
+            ) : null}
+            {overviewQuery.data.claims.pending > 0 ? (
+              <span>{overviewQuery.data.claims.pending} claim{overviewQuery.data.claims.pending === 1 ? '' : 's'} waiting for approval</span>
+            ) : null}
+          </section>
+        ) : null}
+
         <DashboardCharts
           days={days}
           transactions={transactionsChartQuery.data ?? []}

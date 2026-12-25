@@ -19,6 +19,20 @@ export type KycChecks = {
   registry?: { status?: string; verified?: boolean }
 }
 
+export type KycCounts = {
+  PENDING_REVIEW: number
+  APPROVED: number
+  REJECTED: number
+  ALL: number
+}
+
+export type KycPagination = {
+  limit: number
+  offset: number
+  total: number
+  hasMore: boolean
+}
+
 export type Submission = {
   id: string
   status: string

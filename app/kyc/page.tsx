@@ -15,9 +15,12 @@ function messageOf(error: unknown) {
   return error instanceof Error ? error.message : 'Something went wrong.'
 }
 
+const PAGE_SIZE = 50
+
 export default function KycPage() {
   const permissions = useAdminStore((state) => state.permissions)
   const [filter, setFilter] = useState('PENDING_REVIEW')
+  const [offset, setOffset] = useState(0)
   const [search, setSearch] = useState('')
   const [notice, setNotice] = useState({
     text: '',
@@ -26,19 +29,20 @@ export default function KycPage() {
   const [photoId, setPhotoId] = useState('')
   const [reviewTarget, setReviewTarget] = useState('')
   const queryClient = useQueryClient()
-  const submissionsQuery = useKycSubmissions(filter)
-  const allSubmissionsQuery = useKycSubmissions('ALL')
-  const submissions = submissionsQuery.data ?? []
-  const allSubmissions = allSubmissionsQuery.data ?? []
-  const loading = submissionsQuery.isLoading || allSubmissionsQuery.isLoading
+  const submissionsQuery = useKycSubmissions(filter, { limit: PAGE_SIZE, offset })
+  const submissions = submissionsQuery.data?.items ?? []
+  const counts = submissionsQuery.data?.counts ?? { PENDING_REVIEW: 0, APPROVED: 0, REJECTED: 0, ALL: 0 }
+  const pagination = submissionsQuery.data?.pagination ?? {
+    limit: PAGE_SIZE,
+    offset,
+    total: 0,
+    hasMore: false,
+  }
+  const loading = submissionsQuery.isLoading
   const reasonForm = useForm<RejectionFields>({
     resolver: zodResolver(rejectionSchema),
     defaultValues: { reason: '' },
   })
-
-  const pending = allSubmissions.filter((item) => item.status === 'PENDING_REVIEW')
-  const approved = allSubmissions.filter((item) => item.status === 'APPROVED').length
-  const rejected = allSubmissions.filter((item) => item.status === 'REJECTED').length
 
   const term = search.trim().toLowerCase()
   const visibleSubmissions = term
@@ -53,10 +57,10 @@ export default function KycPage() {
     : submissions
 
   const filterOptions = [
-    { value: 'PENDING_REVIEW', label: 'Pending', count: pending.length },
-    { value: 'APPROVED', label: 'Approved', count: approved },
-    { value: 'REJECTED', label: 'Rejected', count: rejected },
-    { value: 'ALL', label: 'All', count: allSubmissions.length },
+    { value: 'PENDING_REVIEW', label: 'Pending', count: counts.PENDING_REVIEW },
+    { value: 'APPROVED', label: 'Approved', count: counts.APPROVED },
+    { value: 'REJECTED', label: 'Rejected', count: counts.REJECTED },
+    { value: 'ALL', label: 'All', count: counts.ALL },
   ]
 
 
@@ -150,7 +154,10 @@ export default function KycPage() {
             role="tab"
             aria-selected={filter === option.value}
             className={`filter-chip${filter === option.value ? ' active' : ''}`}
-            onClick={() => setFilter(option.value)}
+            onClick={() => {
+              setFilter(option.value)
+              setOffset(0)
+            }}
           >
             {option.label} <span className="filter-chip-count">{option.count}</span>
           </button>
@@ -180,7 +187,7 @@ export default function KycPage() {
             <button
               className="button outline"
               type="button"
-              onClick={() => void Promise.all([submissionsQuery.refetch(), allSubmissionsQuery.refetch()])}
+              onClick={() => void submissionsQuery.refetch()}
               disabled={loading}
             >
               Refresh
@@ -191,18 +198,16 @@ export default function KycPage() {
         <Notice
           message={
             notice.text ||
-            (submissionsQuery.isError
-              ? messageOf(submissionsQuery.error)
-              : allSubmissionsQuery.isError ? messageOf(allSubmissionsQuery.error) : '')
+            (submissionsQuery.isError ? messageOf(submissionsQuery.error) : '')
           }
-          kind={notice.kind || (submissionsQuery.isError || allSubmissionsQuery.isError ? 'error' : '')}
+          kind={notice.kind || (submissionsQuery.isError ? 'error' : '')}
         />
 
         <div className="submission-list" aria-live="polite">
           {loading ? (
             <div className="empty-state">Loading KYC submissions…</div>
           ) : visibleSubmissions.length === 0 ? (
-            <div className="empty-state">{term ? `No submissions match “${search.trim()}”.` : 'No submissions found for this status.'}</div>
+            <div className="empty-state">{term ? `No submissions match “${search.trim()}” on this page.` : 'No submissions found for this status.'}</div>
           ) : (
             visibleSubmissions.map((submission) => (
               <SubmissionCard
@@ -227,6 +232,32 @@ export default function KycPage() {
             ))
           )}
         </div>
+
+        {pagination.total > 0 && (
+          <div className="form-footer" style={{ marginTop: 12 }}>
+            <span className="muted">
+              Showing {Math.min(offset + 1, pagination.total)}–{Math.min(offset + submissions.length, pagination.total)} of {pagination.total}
+            </span>
+            <div className="toolbar">
+              <button
+                className="button outline"
+                type="button"
+                disabled={loading || offset === 0}
+                onClick={() => setOffset(Math.max(offset - PAGE_SIZE, 0))}
+              >
+                Previous
+              </button>
+              <button
+                className="button outline"
+                type="button"
+                disabled={loading || !pagination.hasMore}
+                onClick={() => setOffset(offset + PAGE_SIZE)}
+              >
+                Next
+              </button>
+            </div>
+          </div>
+        )}
       </section>
 
       {photoId && (

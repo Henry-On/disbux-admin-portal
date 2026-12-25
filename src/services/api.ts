@@ -5,7 +5,10 @@ const ACCESS_KEY = 'disbuxAdminAccess'
 const REFRESH_KEY = 'disbuxAdminRefresh'
 const DEVICE_KEY = 'disbuxAdminDevice'
 
-type Envelope<T = Record<string, unknown>> = { data?: T; message?: string }
+type Envelope<T = Record<string, unknown>, Extra = Record<string, never>> = {
+  data?: T
+  message?: string
+} & Extra
 
 type RequestOptions = {
   method?: string
@@ -65,7 +68,7 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null
 }
 
-export async function apiRequest<T = Record<string, unknown>>(
+export async function apiRequest<T = Record<string, unknown>, Extra = Record<string, never>>(
   path: string,
   {
     method = 'GET',
@@ -73,7 +76,7 @@ export async function apiRequest<T = Record<string, unknown>>(
     headers = {},
     allowRefresh = true,
   }: RequestOptions = {},
-): Promise<Envelope<T>> {
+): Promise<Envelope<T, Extra>> {
   const requestHeaders = new Headers(headers)
   requestHeaders.set('X-Client-Platform', 'web')
   requestHeaders.set('X-Device-Id', getDeviceId())
@@ -87,7 +90,7 @@ export async function apiRequest<T = Record<string, unknown>>(
   if (accessToken) requestHeaders.set('Authorization', `Bearer ${accessToken}`)
 
   try {
-    const response = await http.request<Envelope<T>>({
+    const response = await http.request<Envelope<T, Extra>>({
       baseURL: apiBaseUrl(),
       url: path,
       method,
@@ -100,7 +103,7 @@ export async function apiRequest<T = Record<string, unknown>>(
 
     if (status === 401 && allowRefresh && hasRefreshToken() && !path.startsWith('/auth/')) {
       await Auth.refresh()
-      return apiRequest<T>(path, { method, body, headers, allowRefresh: false })
+      return apiRequest<T, Extra>(path, { method, body, headers, allowRefresh: false })
     }
 
     const payload = axios.isAxiosError(error) ? error.response?.data : undefined

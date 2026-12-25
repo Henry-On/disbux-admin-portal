@@ -25,6 +25,18 @@ function missingEndpoint(error: unknown) {
   return error instanceof ApiError && [404, 405].includes(error.status)
 }
 
+function historyErrorMessage(error: unknown) {
+  if (error instanceof ApiError) {
+    if (error.status === 403) {
+      return 'Your admin role does not include announcements.view. Ask a Super Admin to run the permission sync or assign the permission.'
+    }
+    if (error.status >= 500) {
+      return `${error.message} The backend may still be deploying, or its latest database migration/seed may not have run yet.`
+    }
+  }
+  return messageOf(error)
+}
+
 export default function AnnouncementsPage() {
   const permissions = useAdminStore((state) => state.permissions)
   const [notice, setNotice] = useState({
@@ -222,7 +234,7 @@ export default function AnnouncementsPage() {
             </div>
           ) : historyState === 'error' ? (
             <div className="empty-state">
-              Couldn’t load announcements: {messageOf(historyQuery.error)}
+              Couldn’t load announcements: {historyErrorMessage(historyQuery.error)}
             </div>
           ) : history.length === 0 ? (
             <div className="empty-state">
